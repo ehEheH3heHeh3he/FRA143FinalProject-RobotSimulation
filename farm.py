@@ -32,18 +32,41 @@ class Farm:
     def add_task(self, task: Task) -> None:
         self.__tasks.append(task)
 
+    def _is_task_ready(self, task: Task) -> bool:
+        """
+        HARVEST tasks at (x, y) can only start after both PLANT and WATER
+        tasks at the exact same (x, y) coordinate are DONE.
+        """
+        if task.get_type() != "HARVEST":
+            return True
+
+        pos = task.get_position()
+        plant_done = any(
+            t.get_type() == "PLANT" and t.get_position() == pos and t.get_status() == "DONE"
+            for t in self.__tasks
+        )
+        water_done = any(
+            t.get_type() == "WATER" and t.get_position() == pos and t.get_status() == "DONE"
+            for t in self.__tasks
+        )
+        return plant_done and water_done
+
     def step(self) -> None:
         """Advance simulation by 1 discrete timestep."""
         self.__timestep += 1
 
-        # 1. Assign IDLE robots to charger (if battery low) or matching WAITING task
+        # 1. Assign IDLE robots to charger (if battery low) or ready WAITING task
         for robot in self.__robots:
             if robot.get_status() == "IDLE":
                 if robot.needs_charge():
                     robot.send_to_charger(self.__charger_pos)
                 else:
                     for task in self.__tasks:
-                        if task.get_status() == "WAITING" and robot.can_handle(task.get_type()):
+                        if (
+                            task.get_status() == "WAITING"
+                            and robot.can_handle(task.get_type())
+                            and self._is_task_ready(task)
+                        ):
                             robot.assign_task(task)
                             break
 
@@ -88,8 +111,8 @@ class Farm:
             print(f"{y} " + " ".join(row))
 
         # Print robot status table
-        print("\nRobot | Type         | Pos    | Status   | Task            | Progress | Battery")
-        print("-" * 82)
+        print("\nRobot | Type           | Pos    | Status   | Task            | Progress | Battery")
+        print("-" * 84)
         for robot in self.__robots:
             task = robot.get_current_task()
             if task is not None:
@@ -102,7 +125,7 @@ class Farm:
             robot_type = type(robot).__name__
             print(
                 f"{robot.get_name():<5} | "
-                f"{robot_type:<12} | "
+                f"{robot_type:<14} | "
                 f"{str(robot.get_position()):<6} | "
                 f"{robot.get_status():<8} | "
                 f"{task_name:<15} | "
