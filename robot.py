@@ -167,3 +167,28 @@ class WatererRobot(Robot):
             self.consume_battery(1)
             if task.advance_progress():
                 self.complete_current_task()
+
+class HarvesterRobot(Robot):
+    """Subclass specialized in HARVEST tasks."""
+
+    def can_handle(self, task_type: str) -> bool:
+        return task_type == "HARVEST"
+
+    def work(self) -> None:
+        if self.handle_charging():
+            return
+
+        task = self.get_current_task()
+        if task is None:
+            return
+
+        target = task.get_position()
+        if self.get_position() != target:
+            self.move_one_step_toward(target)
+            if self.get_position() == target:
+                self._set_status("WORKING")
+        else:
+            self._set_status("WORKING")
+            self.consume_battery(2)
+            if task.advance_progress():
+                self.complete_current_task()

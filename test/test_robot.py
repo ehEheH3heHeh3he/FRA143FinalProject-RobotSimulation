@@ -4,7 +4,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from farm import Farm
-from robot import PlanterRobot, WatererRobot
+from robot import PlanterRobot, WatererRobot, HarvesterRobot
 from task import Task
 
 
@@ -97,3 +97,34 @@ def test_robot_returns_to_idle_when_fully_charged():
 
     assert robot.get_battery() == 100
     assert robot.get_status() == "IDLE"
+
+
+def test_harvester_only_starts_after_plant_and_water_are_done():
+    farm = Farm(width=10, height=5, charger_pos=(0, 0))
+    harvester = HarvesterRobot("R4", (2, 1), battery=100)
+
+    plant = Task("Plant Corn", "PLANT", (3, 1), duration=1)
+    water = Task("Water Corn", "WATER", (3, 1), duration=1)
+    harvest = Task("Harvest Corn", "HARVEST", (3, 1), duration=1)
+
+    farm.add_robot(harvester)
+    farm.add_task(plant)
+    farm.add_task(water)
+    farm.add_task(harvest)
+
+    # Case 1: Neither PLANT nor WATER is done -> Harvester stays IDLE
+    farm.step()
+    assert harvest.get_status() == "WAITING"
+    assert harvester.get_status() == "IDLE"
+
+    # Case 2: Only PLANT is done -> Harvester still stays IDLE
+    plant.set_status("DONE")
+    farm.step()
+    assert harvest.get_status() == "WAITING"
+    assert harvester.get_status() == "IDLE"
+
+    # Case 3: Both PLANT and WATER are done -> Harvester claims HARVEST task
+    water.set_status("DONE")
+    farm.step()
+    assert harvest.get_status() == "IN_PROGRESS"
+    assert harvester.get_current_task() == harvest
